@@ -1,0 +1,59 @@
+schemaVersion: "1"
+kind: mixin
+name: traces
+displayName: Traces
+description: Install the Traces CLI and share-to-traces integrations in Docker Sandboxes
+
+network:
+  allowedDomains:
+    # Traces runtime/upload domains.
+    - actions.traces.com
+    - api.traces.com
+    - traces.com
+    - www.traces.com
+
+    # Installer/release asset domains used by https://www.traces.com/install.
+    - api.github.com
+    - github.com
+    - release-assets.githubusercontent.com
+    - objects.githubusercontent.com
+  serviceDomains:
+    actions.traces.com: traces
+    api.traces.com: traces
+  serviceAuth:
+    traces:
+      headerName: Authorization
+      valueFormat: "Bearer %s"
+
+credentials:
+  sources:
+    traces:
+      env:
+        - TRACES_API_KEY
+
+environment:
+  variables:
+    TRACES_DISABLE_AUTOUPDATE: "1"
+    TRACES_CLI_SENTRY_DSN: ""
+  proxyManaged:
+    - TRACES_API_KEY
+
+commands:
+  install:
+    - description: Install the Traces CLI release binary
+      user: "0"
+      command: "bash -lc 'set -euo pipefail; curl -fsSL https://www.traces.com/install | TRACES_INSTALL_DIR=/usr/local/bin bash -s -- --no-modify-path'"
+    - description: Install share-to-traces skills and commands for supported agents
+      user: "1000"
+      command: "traces setup skills --global --yes --agent claude-code cursor opencode codex cline amp openclaw copilot gemini-cli pi hermes droid --json >/tmp/traces-setup-skills.json"
+
+memory: |
+  Traces is installed in this Docker Sandbox. When the user asks to share,
+  publish, or export the current coding session to Traces, use the installed
+  share-to-traces integration or run:
+
+      traces share --cwd "$PWD" --agent auto --json
+
+  Parse the JSON response and return the `sharedUrl`. If auth fails, ask the
+  user to configure a Traces API key on the host with `sbx secret set -g traces`
+  or by exporting `TRACES_API_KEY` before creating the sandbox.
